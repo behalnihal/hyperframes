@@ -1,5 +1,11 @@
-import { failCommand, failUsage, setCommandExitCode } from "../utils/commandResult.js";
+import {
+  CliUsageError,
+  failCommand,
+  failUsage,
+  setCommandExitCode,
+} from "../utils/commandResult.js";
 import { defineCommand } from "../utils/defineCommand.js";
+import { failCaught } from "../utils/jsonError.js";
 import type { Example } from "./_examples.js";
 import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -221,6 +227,31 @@ function printSummary(results: ConfigResult[]): void {
   console.log("");
 }
 
+async function benchmarkRevisions(
+  args: { revisions?: string; baseline?: string; dir?: string; json?: boolean },
+  runsPerConfig: number,
+) {
+  try {
+    if (!args.revisions || !args.baseline || args.dir || !process.argv[1])
+      throw new CliUsageError(
+        "Use --revisions <manifest.json> and --baseline <hyperframes.mjs> without a project argument",
+      );
+    const { runRevisions } = await import("./revisionBenchmark.js");
+    const report = await runRevisions(
+      args.revisions,
+      args.baseline,
+      process.argv[1],
+      runsPerConfig,
+    );
+    if (args.json) console.log(JSON.stringify(report));
+    else console.table(report.summary);
+    if (report.summary.some((row) => row.mismatches)) setCommandExitCode(1);
+    return;
+  } catch (error) {
+    failCaught(error, args.json ?? false, (message) => message);
+  }
+}
+
 export default defineCommand({
   meta: {
     name: "benchmark",
@@ -228,6 +259,14 @@ export default defineCommand({
   },
   args: {
     dir: { type: "positional", description: "Project directory", required: false },
+    revisions: {
+      type: "string",
+      description: "Run a revision benchmark manifest against a pinned local CLI",
+    },
+    baseline: {
+      type: "string",
+      description: "Path to the pinned HyperFrames Node CLI entry point",
+    },
     runs: { type: "string", description: "Number of runs per config", default: "3" },
     json: { type: "boolean", description: "Output results as JSON", default: false },
     debug: {
@@ -238,6 +277,9 @@ export default defineCommand({
   },
   async run({ args }) {
     const runsPerConfig = parseRunsPerConfig(args.runs);
+    if (args.revisions !== undefined || args.baseline !== undefined) {
+      return benchmarkRevisions(args, runsPerConfig);
+    }
     const project = resolveProject(args.dir);
     const jsonOutput = args.json ?? false;
 

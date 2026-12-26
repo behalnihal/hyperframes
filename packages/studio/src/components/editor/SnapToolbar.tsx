@@ -1,3 +1,4 @@
+import { PlatformMargins } from "./PlatformMargins";
 import { isModalDialogOpen } from "../../utils/modalDialog";
 import { trackPreviewFeatureUsed } from "../../utils/previewFeatureUsage";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
@@ -132,6 +133,7 @@ export const SnapToolbar = memo(function SnapToolbar() {
           </button>
         );
       })}
+      {safeMarginsVisible && <PlatformMargins />}
       <button
         type="button"
         className={`rounded-md p-1.5 transition-colors active:scale-[0.95] ${

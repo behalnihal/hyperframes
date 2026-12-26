@@ -2201,6 +2201,40 @@ result's `layer` reports the moments; it does not change `pass`.
 
 ## Edit from the command line
 
+### Export editable card reels from a source checkout
+
+For a flat portrait reel generated as `compositions/deck.html`, export the
+hook, cards and outro into a **new** project directory before editing.
+
+```bash
+node scripts/split-card-reel.mjs /path/to/deck /path/to/new-project
+node packages/cli/bin/hyperframes.mjs check /path/to/new-project
+node packages/cli/bin/hyperframes.mjs timeline /path/to/new-project
+```
+
+This adapter targets the 1080 × 1920 card generator with one section per
+line, absolute GSAP times, slide-in cuts and the optional packet helper.
+It assigns stable scene IDs, alternates two graphics lanes for overlapping
+slides, rebases each scene's animation times and keeps existing independent
+caption and audio tracks. Highlighted definition words stay inside their
+card. All dependencies must live under `assets/` and `compositions/`.
+Use trusted generated inputs. The adapter expects this specific structure
+and rejects unrecognized actions. Review transitions after moving a card.
+
+### Local episode and delivery workflow
+
+From the repository checkout, use `python3 -m scripts.reel --help` to build
+editable projects, check speech timing, compare captured frames and inspect
+encoded exports. Install the optional dependencies listed in
+`scripts/reel/requirements.txt`. See `scripts/reel/README.md` for input examples,
+guide percentages, manual edit recovery, review thresholds and known limits.
+The shared Film generator supports version-pinned, single-timeline projects.
+Run `python3 -m scripts.reel reproduce episode.json original` to record a render,
+then use `python3 -m scripts.reel reproduce episode.json rebuilt --reference original/reproduction.json`
+in a clean environment to compare decoded video and audio. The check reports
+dependency drift before rendering. Both runs require a new output directory.
+Studio's safe margins picker is available in the rebuilt Studio preview.
+
 ### `timeline`
 
 Print the project's tracks and clips, or edit one clip.
@@ -2900,6 +2934,71 @@ npx hyperframes benchmark [dir]
 It runs several configurations — varying fps, quality, and worker count — and
 compares time and file size. `--runs` sets runs per configuration (a whole
 number from 1 to 20, default 3); `--json` prints the results as JSON.
+
+#### Compare revisions with a pinned CLI
+
+On macOS or Linux, run the same projects through a previously installed Node
+CLI and this build. Use a trusted local entry point and trusted projects.
+The command executes both CLIs and renders copies under the system temporary
+directory. It never edits the inputs.
+
+From a built source checkout, generate an 8-second vertical reel, an 18-second
+captioned deck and a 120-second landscape film with audio sync pulses.
+The generator expects a new destination. It uses the workspace GSAP dependency
+and FFmpeg, without using production assets.
+
+```bash
+node scripts/create-revision-fixtures.mjs
+node packages/cli/bin/hyperframes.mjs benchmark \
+  --revisions hyperframes-bench/fixtures.json \
+  --baseline /path/to/pinned/node_modules/hyperframes/bin/hyperframes.mjs \
+  --runs 3 --json > report.json
+```
+
+Set `HYPERFRAMES_BROWSER_PATH` to the same installed headless Chrome binary
+for both versions. Have FFmpeg, ffprobe and ps on PATH. Close other render jobs.
+For your own inputs, create a JSON array like this. Project paths are relative
+to the manifest and the HTML file is relative to its project.
+
+```json
+[
+  {
+    "name": "intro",
+    "project": "reel",
+    "file": "compositions/shot-0.html",
+    "before": "Sequence 1",
+    "after": "Revised 1",
+    "seconds": 2
+  }
+]
+```
+
+- Supply self-contained project folders without symlinks. The copy excludes
+  Git metadata, build dependencies, renders, QA output, local state and `.env`.
+  The target text must occur exactly once in the selected file and the edit
+  must be visible. The audio test changes the first audio tag with
+  `data-volume="1"` to half gain. Use a clip audible in the test window.
+- Omit `seconds` for a full render. For shorter trials the first double-quoted
+  numeric `data-duration` must be the root duration. Only that duration in the
+  copy changes. Short windows include CLI startup and cannot predict full-film speed.
+- Each repetition starts from a fresh application cache and copy, then runs
+  an unchanged export, a single visual edit and an audio-only variant of the
+  original picture. The original scene is restored before the audio run.
+  Engine order alternates. The OS disk cache stays warm. All renders use
+  draft MP4 at 30 fps with two requested workers, software browser rendering
+  and segmented capture disabled.
+- The summary gives medians for wall time in milliseconds, peak process-tree
+  RSS in KiB sampled every 150 ms, estimated captured frames and bytes.
+  RSS can include shared pages more than once. Captures are output frames
+  minus reported static frame reuses. Retries and unreported reuse can skew
+  this estimate. Raw samples include stream hashes, relative audio start
+  and end times, dimensions and per-run differences.
+- The first pinned cold render provides the reference for cold and warm runs.
+  Two additional unmeasured clean pinned renders per project supply independent
+  references for the edits. A changed decoded video or audio hash, frame count,
+  dimensions, frame rate or relative timing drift over one frame flags a mismatch
+  and exits 1 with the report intact. Inspect differences before calling them
+  regressions. Even a small pixel change can change the hash.
 
 ## Keep the environment healthy
 

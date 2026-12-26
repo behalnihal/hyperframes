@@ -1,0 +1,23 @@
+{
+  "paper": {
+    "background": "#f5eedc",
+    "ink": "#25251d",
+    "accent": "#9d3d25",
+    "radius": 0,
+    "motion": 0.3
+  },
+  "cards": {
+    "background": "#142742",
+    "ink": "#ffffff",
+    "accent": "#ffe16f",
+    "radius": 44,
+    "motion": 0.22
+  },
+  "technical": {
+    "background": "#101c22",
+    "ink": "#edffff",
+    "accent": "#77efcf",
+    "radius": 4,
+    "motion": 0.16
+  }
+}

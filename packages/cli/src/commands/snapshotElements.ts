@@ -35,6 +35,8 @@ interface SnapshotElement {
   selector: string;
   label: string | null;
   box: Box;
+  fontSizePx?: number;
+  longestLine?: number;
 }
 
 export interface SnapshotFrameElements {
@@ -64,6 +66,51 @@ export async function collectFrameElements(
       const element = snapshotElement(candidate, raw.width, raw.height);
       return element ? [element] : [];
     });
+  const text = elements.filter((element) => element.kind === "text");
+  if (text.length) {
+    const typography = await page.evaluate(
+      (selectors: string[]) => {
+        function longestLine(node: HTMLElement) {
+          const range = document.createRange();
+          const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+          const lines = new Map<number, number>();
+          // Bound geometry reads for long bodies and count Unicode code points.
+          let budget = 512;
+          for (let child = walker.nextNode(); child && budget > 0; child = walker.nextNode()) {
+            let offset = 0;
+            for (const char of child.textContent ?? "") {
+              if (budget-- <= 0) break;
+              range.setStart(child, offset);
+              offset += char.length;
+              range.setEnd(child, offset);
+              const rect = range.getBoundingClientRect();
+              if (!rect.width || !rect.height) continue;
+              const y = Math.round(rect.top + rect.height / 2);
+              lines.set(y, (lines.get(y) ?? 0) + 1);
+            }
+          }
+          return Math.max(0, ...lines.values());
+        }
+        return selectors.map((selector) => {
+          // Skip ambiguous selectors. Multiple mounted instances can share a label.
+          let nodes: NodeListOf<Element>;
+          try {
+            nodes = document.querySelectorAll(selector);
+          } catch {
+            return null;
+          }
+          const node = nodes[0];
+          if (nodes.length !== 1 || !(node instanceof HTMLElement)) return null;
+          const fontSizePx = Number.parseFloat(getComputedStyle(node).fontSize);
+          return { fontSizePx, longestLine: longestLine(node) };
+        });
+      },
+      text.map((element) => element.selector),
+    );
+    text.forEach((element, i) => {
+      if (typography[i]) Object.assign(element, typography[i]);
+    });
+  }
   return { width: raw.width, height: raw.height, elements };
 }
 

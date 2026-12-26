@@ -1,3 +1,4 @@
+import { usePlatformMargins } from "./PlatformMargins";
 import { memo, useRef, type RefObject } from "react";
 import { useDomEditCompositionRect } from "./useDomEditCompositionRect";
 import { RULER_GUTTER_PX } from "./previewGuidesStore";
@@ -29,6 +30,7 @@ interface ActiveGuidesProps {
 
 /** Owns the composition-rect subscription, so it only runs while a guide is on. */
 function ActiveGuides({ iframeRef, rulerVisible, safeMarginsVisible }: ActiveGuidesProps) {
+  const { value } = usePlatformMargins();
   const paneRef = useRef<HTMLDivElement>(null);
   const rect = useDomEditCompositionRect({ iframeRef, overlayRef: paneRef });
   const ready = rect.width > 0 && rect.height > 0;
@@ -81,12 +83,23 @@ function ActiveGuides({ iframeRef, rulerVisible, safeMarginsVisible }: ActiveGui
       )}
       {ready && safeMarginsVisible && (
         <div
-          className="absolute"
+          className="absolute overflow-hidden"
           style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
         >
-          {SAFE_BOX_PERCENTS.map((boxPercent) => (
-            <SafeBox key={boxPercent} boxPercent={boxPercent} />
-          ))}
+          {value.profile !== "Generic" ? (
+            <div
+              data-testid="platform-safe"
+              className="absolute border border-dashed border-white"
+              style={{
+                inset: value.inset.map((v) => v + "%").join(" "),
+                boxShadow: "0 0 0 100vmax rgb(0 0 0 / 25%)",
+              }}
+            />
+          ) : (
+            SAFE_BOX_PERCENTS.map((boxPercent) => (
+              <SafeBox key={boxPercent} boxPercent={boxPercent} />
+            ))
+          )}
         </div>
       )}
     </div>

@@ -101,6 +101,8 @@ it("writes each frame's visible elements beside the stills", async () => {
     expect(title!.box[0]).toBe(0.1);
     expect(title!.box[2]).toBeLessThan(0.5);
     expect(text.has("#secret")).toBe(false);
+    expect(text.get("#long")).toMatchObject({ fontSizePx: 4 });
+    expect(title).toMatchObject({ longestLine: 2 });
     expect(text.get("#long")?.label).toHaveLength(120);
     expect(text.has("#late")).toBe(false);
     const blocks = early!.elements.filter((e) => e.kind === "block");

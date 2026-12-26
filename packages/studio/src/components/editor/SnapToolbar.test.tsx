@@ -304,3 +304,31 @@ it("counts a changed field when click-away dismisses it before blur", () => {
   });
   act(() => root.unmount());
 });
+
+it("switches platform margins and keeps custom insets per project", () => {
+  usePreviewGuidesStore.setState({ safeMarginsVisible: true });
+  usePlayerStore.getState().beginTimelineSession("reel-A");
+  const { root } = renderToolbar();
+  const select = () =>
+    document.querySelector<HTMLSelectElement>('[aria-label="Platform profile"]')!;
+  act(() => {
+    select().value = "Shorts";
+    select().dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(select().value).toBe("Shorts");
+  expect(JSON.parse(localStorage.getItem("hf:platformMargins:reel-A")!).inset).toEqual([
+    8, 16, 22, 6,
+  ]);
+  const field = document.querySelector<HTMLInputElement>('details input[type="number"]')!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, "12");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(select().value).toBe("Custom");
+  act(() => usePlayerStore.getState().beginTimelineSession("reel-B"));
+  expect(select().value).toBe("Generic");
+  act(() => usePlayerStore.getState().beginTimelineSession("reel-A"));
+  expect(select().value).toBe("Custom");
+  expect(field.value).toBe("12");
+  act(() => root.unmount());
+});
